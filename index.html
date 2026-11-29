@@ -233,6 +233,10 @@ input[type=number],textarea{border:0;background:var(--bg);border-radius:12px}
 .sk .nb{fill:#f2591a;stroke:none}.sk .nt{fill:#fff;font:700 11px system-ui,sans-serif;stroke:none}
 @media(max-width:600px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ex li.sub{padding:16px 0 4px;border-bottom:0}.ex li.sub b{font-size:17px;font-weight:700;color:var(--acc)}.ex li.sub .dz{color:var(--acc)}
+.xsr{display:flex;align-items:flex-start;gap:6px;background:var(--bg);border-radius:14px;padding:4px 4px 4px 14px}
+.xsd{flex:1;min-width:0}.xsd summary{cursor:pointer;list-style:none;padding:8px 0;min-height:44px}.xsd summary::-webkit-details-marker{display:none}
+.xsd summary span{display:grid}.xsd summary small{color:var(--mute);font-size:13px}
+.xsd .ex{padding-right:8px}
 </style>
 </head>
 <body>
@@ -413,7 +417,10 @@ try{log=JSON.parse(localStorage.getItem('prepa-ski-log')||'{}')||{}}catch(e){}
 let dbRef=null;
 const $=id=>document.getElementById(id);
 const xs=e=>Array.isArray(e&&e.x)?e.x.filter(a=>a&&AC[a.a]):[];
-const active=e=>!!(e&&(e.d||xs(e).length));
+const ss=e=>Array.isArray(e&&e.s)?e.s.filter(a=>a&&'ABC'.includes(a.t)):[];
+const progMin=e=>e?(e.d?+e.m||0:0)+ss(e).reduce((t,a)=>t+(+a.m||0),0):0;
+const progN=e=>e?(e.d?1:0)+ss(e).length:0;
+const active=e=>!!(e&&(e.d||xs(e).length||ss(e).length));
 const fmtH=m=>m>=60?Math.floor(m/60)+' h'+(m%60?' '+pad(m%60):''):m+' min';
 
 function renderCal(){
@@ -424,8 +431,8 @@ function renderCal(){
       h+=`<div class="mon">${MOIS[m]} ${d.getFullYear()}</div>`;
       for(let i=0,off=(d.getDay()+6)%7;i<off;i++)h+='<div class="d out" aria-hidden="true"></div>';
     }
-    const pl=plan(d),e=log[pl.k],T=TYPES[pl.ty],x=xs(e),done=!!(e&&e.d);
-    const tot=(done?+e.m||0:0)+x.reduce((s,a)=>s+(+a.m||0),0);
+    const pl=plan(d),e=log[pl.k],T=TYPES[pl.ty],x=xs(e),done=progN(e)>0;
+    const tot=progMin(e)+x.reduce((s,a)=>s+(+a.m||0),0);
     const cls=['d',done?'done':'',x.length?'had':'',pl.k===sel?'sel':'',pl.k===TODAY?'today':'',pl.k<TODAY?'past':'',pl.ty==='R'?'rest':''].join(' ');
     const mn=tot?tot+' min':(done?'fait':(pl.min&&pl.k>=TODAY?pl.min+'′':''));
     const dots=x.slice(0,3).map(a=>`<i style="--ac:${AC[a.a].c}"></i>`).join('');
@@ -562,9 +569,14 @@ function fig(name){
   const st=STEPS[r[1]];
   return `<ol class="strip">${st.map(([p,c,x],i)=>`<li><svg class="sk" viewBox="0 -14 120 102" aria-hidden="true"><line class="gr" x1="2" y1="82" x2="118" y2="82"/>${x||''}${stick(p,'g1')}${st.length>1?`<circle class="nb" cx="10" cy="-4" r="8"/><text class="nt" x="10" y="0" text-anchor="middle">${i+1}</text>`:''}</svg><span>${c}</span></li>`).join('')}</ol>`;
 }
+function exList(items,pf){return items.map(([a,b,c],i)=>{if(a[0]==='§')return `<li class="sub"><b>${a.slice(1)}</b><span class="dz">${b}</span></li>`;const f=fig(a);return f?`<li class="t"><button type="button" class="exb" aria-expanded="false" aria-controls="fw${pf}${i}"><b>${a}</b><span class="dz">${b}</span>${c?`<em>${c}</em>`:''}<span class="hint">Voir le schéma</span></button><div class="fw" id="fw${pf}${i}" hidden>${f}</div></li>`:`<li><b>${a}</b><span class="dz">${b}</span>${c?`<em>${c}</em>`:''}</li>`}).join('')}
 function renderPanel(){
   const d=days.find(x=>key(x)===sel),pl=plan(d),T=TYPES[pl.ty],e=log[sel]||{},x=xs(e);
-  const li=pl.items.map(([a,b,c],i)=>{if(a[0]==='§')return `<li class="sub"><b>${a.slice(1)}</b><span class="dz">${b}</span></li>`;const f=fig(a);return f?`<li class="t"><button type="button" class="exb" aria-expanded="false" aria-controls="fw${i}"><b>${a}</b><span class="dz">${b}</span>${c?`<em>${c}</em>`:''}<span class="hint">Voir le schéma</span></button><div class="fw" id="fw${i}" hidden>${f}</div></li>`:`<li><b>${a}</b><span class="dz">${b}</span>${c?`<em>${c}</em>`:''}</li>`}).join('');
+  const li=exList(pl.items,'');
+  const sx=ss(e);
+  let sugg='C';{const ws=addD(d,-((d.getDay()+6)%7)),cnt={A:0,B:0,C:0};for(let i=0;i<7;i++){const dd=addD(ws,i),q=log[key(dd)],pt=plan(dd).ty;if(q&&q.d&&cnt[pt]!=null)cnt[pt]++;for(const a of ss(q))cnt[a.t]++}
+    sugg=['C','B','A'].filter(t=>t!==pl.ty).sort((a,b)=>cnt[a]-cnt[b])[0]}
+  let sesSel=sugg;
   const chips=ACTS.slice(1).map(a=>`<button type="button" class="chip" data-a="${a.id}" aria-pressed="${a.id===actSel}" style="--ac:${a.c}"><i></i>${a.t}</button>`).join('');
   const al=x.map((a,i)=>`<li><i style="--ac:${AC[a.a].c}"></i><span>${AC[a.a].t}</span><b>${esc(fmtH(+a.m||0))}</b><button type="button" class="x" data-i="${i}" aria-label="Supprimer ${AC[a.a].t}">×</button></li>`).join('');
   $('panel').innerHTML=`<div class="ph" style="--c:${T.c}">
@@ -582,6 +594,16 @@ function renderPanel(){
       <label for="note">Note (sensations, hauteur de marche…)</label>
       <textarea id="note" placeholder="Ex. : réceptions plus stables, genou droit un peu raide">${esc(e.n||'')}</textarea>
     </form>
+    <form class="sec" id="fs">
+      <h3>Ajouter une séance</h3>
+      <p class="cap" style="margin:0">Une séance de plus, dans le thème de la phase « ${pl.p.n} ». Elle compte dans tes stats.</p>
+      <div class="row" id="schips">${['A','B','C'].map(t=>`<button type="button" class="chip" data-t="${t}" aria-pressed="${t===sugg}" style="--ac:${TYPES[t].c}"><i></i>${TYPES[t].t}</button>`).join('')}</div>
+      <div class="row">
+        <label for="smin">Minutes</label><input type="number" id="smin" min="1" max="300" inputmode="numeric" value="${pl.p.min+5}">
+        <button type="submit" class="btn main">Ajouter une séance</button>
+      </div>
+      ${sx.map((a,j)=>`<div class="xsr"><details class="xsd"><summary><span><b>Séance en plus · ${TYPES[a.t].t}</b><small>${esc(+a.m||0)} min · touche pour voir les exercices</small></span></summary><ul class="ex">${exList(pl.p[a.t]||[],'s'+j+'_')}</ul></details><button type="button" class="x" data-s="${j}" aria-label="Supprimer cette séance">×</button></div>`).join('')}
+    </form>
     <form class="sec" id="fa">
       <h3>Autre activité ce jour-là</h3>
       <div class="row" id="chips">${chips}</div>
@@ -596,11 +618,15 @@ function renderPanel(){
   $('note').onchange=()=>{if(e.d||x.length){log[sel]=Object.assign({},e,{n:$('note').value.slice(0,500)});save()}};
   $('f').onsubmit=ev=>ev.preventDefault();
   for(const b of $('panel').querySelectorAll('.exb'))b.onclick=()=>{const w=$(b.getAttribute('aria-controls')),o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',!o);w.hidden=o;b.querySelector('.hint').textContent=o?'Voir le schéma':'Masquer le schéma'};
+  $('schips').onclick=ev=>{const b=ev.target.closest('.chip');if(!b)return;sesSel=b.dataset.t;for(const c of $('schips').children)c.setAttribute('aria-pressed',c===b)};
+  $('fs').onsubmit=ev=>{ev.preventDefault();const v=Math.max(1,Math.min(300,parseInt($('smin').value,10)||0));if(!v)return;setDay(Object.assign({},e,{s:sx.concat([{t:sesSel,m:v}])}));toast('Séance ajoutée')};
+  for(const b of $('panel').querySelectorAll('.x[data-s]'))b.onclick=()=>{const ns=sx.slice();ns.splice(+b.dataset.s,1);setDay(Object.assign({},e,{s:ns}))};
+  for(const b of $('panel').querySelectorAll('.xsd .exb'))b.onclick=()=>{const w=$(b.getAttribute('aria-controls')),o=b.getAttribute('aria-expanded')==='true';b.setAttribute('aria-expanded',!o);w.hidden=o;b.querySelector('.hint').textContent=o?'Voir le schéma':'Masquer le schéma'};
   $('chips').onclick=ev=>{const b=ev.target.closest('.chip');if(!b)return;actSel=b.dataset.a;for(const c of $('chips').children)c.setAttribute('aria-pressed',c===b)};
   $('fa').onsubmit=ev=>{ev.preventDefault();const v=Math.max(1,Math.min(900,parseInt($('amin').value,10)||0));if(!v)return;setDay(Object.assign({},e,{x:x.concat([{a:actSel,m:v}])}))};
-  for(const b of $('panel').querySelectorAll('.x'))b.onclick=()=>{const nx=x.slice();nx.splice(+b.dataset.i,1);setDay(Object.assign({},e,{x:nx}))};
+  for(const b of $('panel').querySelectorAll('.x[data-i]'))b.onclick=()=>{const nx=x.slice();nx.splice(+b.dataset.i,1);setDay(Object.assign({},e,{x:nx}))};
 }
-function setDay(n){if(!n.x||!n.x.length)delete n.x;if(!n.d&&!n.x&&!n.n&&!n.h)delete log[sel];else log[sel]=n;save()}
+function setDay(n){if(!n.x||!n.x.length)delete n.x;if(!n.s||!n.s.length)delete n.s;if(!n.d&&!n.x&&!n.s&&!n.n&&!n.h)delete log[sel];else log[sel]=n;save()}
 
 function weeks(){
   const w=[];let s=addD(START,-((START.getDay()+6)%7));
@@ -609,7 +635,7 @@ function weeks(){
     if(!e||k<key(START)||k>key(END))continue;
     const [y,mo,da]=k.split('-').map(Number),dt=new Date(y,mo-1,da);
     const i=Math.floor((dt-w[0].s)/864e5/7);if(!w[i])continue;
-    if(e.d)w[i].v[0]+=+e.m||0;
+    w[i].v[0]+=progMin(e);
     for(const a of xs(e))w[i].v[ACTS.findIndex(z=>z.id===a.a)]+=+a.m||0;
   }
   return w;
@@ -618,7 +644,7 @@ const MC=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','o
 const wlab=s=>`${s.getDate()} ${MC[s.getMonth()]}`;
 
 const FL='<svg class="fl" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c1 4 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2.4 1.1-4 2.5-5.2.3 1.7 1.3 2.8 1.8 3.5.7-3.2.4-5.8 1.2-8.8z"/></svg>';
-const dayMin=k=>{const e=log[k];if(!e)return 0;return (e.d?+e.m||0:0)+xs(e).reduce((s,a)=>s+(+a.m||0),0)};
+const dayMin=k=>{const e=log[k];if(!e)return 0;return progMin(e)+xs(e).reduce((s,a)=>s+(+a.m||0),0)};
 const bars=(vals,cur,fmt)=>{const mx=Math.max(1,...vals);return `<div class="mb" aria-hidden="true">${vals.map((v,i)=>`<i class="${i===cur?'on':''}" style="height:${Math.max(8,v/mx*100)}%" title="${esc(fmt(v,i))}"></i>`).join('')}</div>`};
 function renderKpis(){
   const tk=TODAY>=key(START)&&TODAY<=key(END)?TODAY:(TODAY<key(START)?key(START):key(END));
@@ -627,8 +653,8 @@ function renderKpis(){
   const d7=last7.map(d=>dayMin(key(d)));
   const w=weeks(),wt=w.map(x=>x.v.reduce((a,b)=>a+b,0));
   let cw=w.findIndex(x=>key(x.s)<=tk&&key(addD(x.s,6))>=tk);if(cw<0)cw=0;
-  const wses=w.map(x=>{let n=0;for(let i=0;i<7;i++){const e=log[key(addD(x.s,i))];if(e&&e.d)n++}return n});
-  const ses=days.filter(d=>log[key(d)]&&log[key(d)].d).length;
+  const wses=w.map(x=>{let n=0;for(let i=0;i<7;i++){n+=progN(log[key(addD(x.s,i))])}return n});
+  const ses=days.reduce((t,d)=>t+progN(log[key(d)]),0);
   const planned=days.filter(d=>key(d)<=TODAY&&plan(d).ty!=='R').length;
   let tot=wt.reduce((a,b)=>a+b,0),cum=0;const cumW=wt.map(v=>cum+=v);
   let st=0;for(let i=days.length-1;i>=0;i--){const k=key(days[i]);if(k>TODAY)continue;if(active(log[k]))st++;else if(plan(days[i]).ty==='R'||k===TODAY)continue;else break}
@@ -686,7 +712,7 @@ function drawWeeks(){
 }
 function renderBrk(){
   const w=weeks(),sum=ACTS.map((a,j)=>w.reduce((s,x)=>s+x.v[j],0)),tot=sum.reduce((a,b)=>a+b,0);
-  const cnt=ACTS.map(()=>0);for(const e of Object.values(log)){if(e&&e.d)cnt[0]++;for(const a of xs(e))cnt[ACTS.findIndex(z=>z.id===a.a)]++}
+  const cnt=ACTS.map(()=>0);for(const e of Object.values(log)){cnt[0]+=progN(e);for(const a of xs(e))cnt[ACTS.findIndex(z=>z.id===a.a)]++}
   const rows=ACTS.map((a,j)=>({a,m:sum[j],c:cnt[j]})).filter(r=>r.m||r.c).sort((p,q)=>q.m-p.m);
   $('bcap').textContent=tot?`${fmtH(tot)} au total, dont ${Math.round(sum[0]/tot*100)} % sur le programme.`:'';
   $('brk').innerHTML=rows.length?rows.map(r=>`<div><div class="l"><span>${r.a.t} · ${r.c} fois</span><b>${fmtH(r.m)} · ${tot?Math.round(r.m/tot*100):0} %</b></div><div class="t"><i style="--ac:${r.a.c};width:${tot?r.m/tot*100:0}%"></i></div></div>`).join(''):'<p class="empty">Rien encore. Coche ta première séance ou ajoute une sortie dans le panneau du jour.</p>';
