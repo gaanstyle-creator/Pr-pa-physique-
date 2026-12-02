@@ -237,6 +237,8 @@ input[type=number],textarea{border:0;background:var(--bg);border-radius:12px}
 .xsd{flex:1;min-width:0}.xsd summary{cursor:pointer;list-style:none;padding:8px 0;min-height:44px}.xsd summary::-webkit-details-marker{display:none}
 .xsd summary span{display:grid}.xsd summary small{color:var(--mute);font-size:13px}
 .xsd .ex{padding-right:8px}
+.d.miss{background:color-mix(in srgb,var(--r) 13%,var(--bg))}.d.miss::after{content:"✕";position:absolute;top:4px;right:6px;font-weight:700;font-size:13px;color:var(--r)}.d.miss .mk{display:none}.d.past.miss{opacity:1!important}
+.phn b.mi{color:var(--r)}
 </style>
 </head>
 <body>
@@ -433,8 +435,8 @@ function renderCal(){
     }
     const pl=plan(d),e=log[pl.k],T=TYPES[pl.ty],x=xs(e),done=progN(e)>0;
     const tot=progMin(e)+x.reduce((s,a)=>s+(+a.m||0),0);
-    const cls=['d',done?'done':'',x.length?'had':'',pl.k===sel?'sel':'',pl.k===TODAY?'today':'',pl.k<TODAY?'past':'',pl.ty==='R'?'rest':''].join(' ');
-    const mn=tot?tot+' min':(done?'fait':(pl.min&&pl.k>=TODAY?pl.min+'′':''));
+    const miss=!done&&!!(e&&e.u);const cls=['d',done?'done':'',miss?'miss':'',x.length?'had':'',pl.k===sel?'sel':'',pl.k===TODAY?'today':'',pl.k<TODAY?'past':'',pl.ty==='R'?'rest':''].join(' ');
+    const mn=tot?tot+' min':(done?'fait':miss?'raté':(pl.min&&pl.k>=TODAY?pl.min+'′':''));
     const dots=x.slice(0,3).map(a=>`<i style="--ac:${AC[a.a].c}"></i>`).join('');
     const lab=`${d.getDate()} ${MOIS[d.getMonth()]}, ${T.t}${done?', séance faite':''}${x.length?', '+x.map(a=>AC[a.a].t).join(', '):''}`;
     h+=`<button class="${cls}" data-k="${pl.k}" aria-label="${lab}"><span class="top"><span class="n">${d.getDate()}</span><span class="mk ${pl.ty==='R'?'R':''} ${pl.ty==='T'?'T':''}" style="--c:${T.c}"></span></span><span class="dots">${dots}</span><span class="mn">${mn}</span></button>`;
@@ -582,14 +584,14 @@ function renderPanel(){
   $('panel').innerHTML=`<div class="ph" style="--c:${T.c}">
     <div class="tt"><span class="lab">${FL}${T.t}</span><span class="when">${JOURS[d.getDay()]} ${d.getDate()} ${MC[d.getMonth()]}</span></div>
     <div class="big">${pl.min?`${pl.min}<small>min</small>`:'Repos'}</div>
-    <div class="phn">Phase ${pl.pi+1} · ${pl.p.n}${'ABCT'.includes(pl.ty)?` · ${pl.min-5} min d'exercices + 5 min d'étirements`:''}${e.d?' · <b>séance faite ✓</b>':''}</div></div>
+    <div class="phn">Phase ${pl.pi+1} · ${pl.p.n}${'ABCT'.includes(pl.ty)?` · ${pl.min-5} min d'exercices + 5 min d'étirements`:''}${e.d?' · <b>séance faite ✓</b>':e.u?' · <b class="mi">séance non réalisée ✕</b>':''}</div></div>
     <div class="body"><ul class="ex">${li}</ul>
     <form class="sec" id="f">
       <h3>Séance du programme</h3>
       <div class="row">
         <label for="min">Minutes</label><input type="number" id="min" min="0" max="300" inputmode="numeric" value="${e.d&&e.m!=null?esc(e.m):(pl.min||10)}">
         <button type="button" class="btn main" id="quick">${e.d?'Mettre à jour':'J\'ai fait la séance'}</button>
-        ${e.d?'<button type="button" class="btn" id="undo">Décocher</button>':''}
+        ${e.d?'<button type="button" class="btn" id="undo">Décocher</button>':e.u?'<button type="button" class="btn" id="unmiss">Annuler « non réalisée »</button>':'<button type="button" class="btn" id="miss">Séance non réalisée</button>'}
       </div>
       <label for="note">Note (sensations, hauteur de marche…)</label>
       <textarea id="note" placeholder="Ex. : réceptions plus stables, genou droit un peu raide">${esc(e.n||'')}</textarea>
@@ -613,7 +615,9 @@ function renderPanel(){
       </div>
       ${al?`<ul class="al">${al}</ul>`:''}
     </form></div>`;
-  $('quick').onclick=()=>{const v=Math.max(0,Math.min(300,parseInt($('min').value,10)||0));log[sel]=Object.assign({},e,{d:1,m:v,n:$('note').value.slice(0,500)});save()};
+  $('quick').onclick=()=>{const v=Math.max(0,Math.min(300,parseInt($('min').value,10)||0));const n=Object.assign({},e,{d:1,m:v,n:$('note').value.slice(0,500)});delete n.u;log[sel]=n;save()};
+  const mb=$('miss');if(mb)mb.onclick=()=>{const n=Object.assign({},e,{u:1,n:$('note').value.slice(0,500)});delete n.d;delete n.m;log[sel]=n;save();toast('Séance notée comme non réalisée')};
+  const ub=$('unmiss');if(ub)ub.onclick=()=>{const n=Object.assign({},e);delete n.u;setDay(n)};
   const u=$('undo');if(u)u.onclick=()=>{const n=Object.assign({},e);delete n.d;delete n.m;n.n=$('note').value.slice(0,500);setDay(n)};
   $('note').onchange=()=>{if(e.d||x.length){log[sel]=Object.assign({},e,{n:$('note').value.slice(0,500)});save()}};
   $('f').onsubmit=ev=>ev.preventDefault();
@@ -626,7 +630,7 @@ function renderPanel(){
   $('fa').onsubmit=ev=>{ev.preventDefault();const v=Math.max(1,Math.min(900,parseInt($('amin').value,10)||0));if(!v)return;setDay(Object.assign({},e,{x:x.concat([{a:actSel,m:v}])}))};
   for(const b of $('panel').querySelectorAll('.x[data-i]'))b.onclick=()=>{const nx=x.slice();nx.splice(+b.dataset.i,1);setDay(Object.assign({},e,{x:nx}))};
 }
-function setDay(n){if(!n.x||!n.x.length)delete n.x;if(!n.s||!n.s.length)delete n.s;if(!n.d&&!n.x&&!n.s&&!n.n&&!n.h)delete log[sel];else log[sel]=n;save()}
+function setDay(n){if(!n.x||!n.x.length)delete n.x;if(!n.s||!n.s.length)delete n.s;if(!n.d&&!n.u&&!n.x&&!n.s&&!n.n&&!n.h)delete log[sel];else log[sel]=n;save()}
 
 function weeks(){
   const w=[];let s=addD(START,-((START.getDay()+6)%7));
@@ -656,6 +660,10 @@ function renderKpis(){
   const wses=w.map(x=>{let n=0;for(let i=0;i<7;i++){n+=progN(log[key(addD(x.s,i))])}return n});
   const ses=days.reduce((t,d)=>t+progN(log[key(d)]),0);
   const planned=days.filter(d=>key(d)<=TODAY&&plan(d).ty!=='R').length;
+  const isMiss=k=>{const q=log[k];return !!(q&&q.u&&!q.d)};
+  const miss=days.filter(d=>isMiss(key(d))).length,doneP=days.filter(d=>{const q=log[key(d)];return q&&q.d}).length;
+  const wmiss=w.map(x=>{let n=0;for(let i=0;i<7;i++)if(isMiss(key(addD(x.s,i))))n++;return n});
+  const rate=doneP+miss?Math.round(doneP/(doneP+miss)*100):null;
   let tot=wt.reduce((a,b)=>a+b,0),cum=0;const cumW=wt.map(v=>cum+=v);
   let st=0;for(let i=days.length-1;i>=0;i--){const k=key(days[i]);if(k>TODAY)continue;if(active(log[k]))st++;else if(plan(days[i]).ty==='R'||k===TODAY)continue;else break}
   let best=0,cur=0;for(const d of days){const k=key(d);if(k>TODAY)break;if(active(log[k])){cur++;best=Math.max(best,cur)}else if(plan(d).ty!=='R'&&k!==TODAY)cur=0}
@@ -666,6 +674,7 @@ function renderKpis(){
     ['Activité du jour',dl(t0),[String(d7[6]),'min'],bars(d7,6,(v,i)=>dl(last7[i])+' : '+v+' min')],
     ['Cette semaine','sem. du '+wlab(w[cw].s),hm(wt[cw]),bars(sl(wt),cw-ws,(v,i)=>'Semaine du '+wlab(w[i+ws].s)+' : '+v+' min')],
     ['Séances du programme',planned?planned+(planned>1?' prévues':' prévue')+' à ce jour':'',[String(ses),ses>1?'séances':'séance'],bars(sl(wses),cw-ws,(v,i)=>'Semaine du '+wlab(w[i+ws].s)+' : '+v)],
+    ['Séances non réalisées',rate==null?'':rate+' % de séances réalisées',[String(miss),miss>1?'séances':'séance'],bars(sl(wmiss),cw-ws,(v,i)=>'Semaine du '+wlab(w[i+ws].s)+' : '+v+' non réalisée'+(v>1?'s':''))],
     ['Série en cours',best>st?'record '+best+' j':'7 derniers jours',[String(st),st>1?'jours':'jour'],bars(last7.map(d=>active(log[key(d)])?1:0.12),6,(v,i)=>dl(last7[i])+(v===1?' : actif':' : rien'))],
     ['Total',left?left+' jours avant le 15 janv.':'saison en cours',hm(tot),bars(sl(cumW),cw-ws,(v,i)=>'Fin sem. du '+wlab(w[i+ws].s)+' : '+v+' min')]
   ];
@@ -720,10 +729,10 @@ function renderBrk(){
 function renderPhases(){
   $('phases').innerHTML=PH.map((p,i)=>{
     const ds=days.filter(d=>phaseOf(key(d))===i&&plan(d).ty!=='R');
-    const dn=ds.filter(d=>log[key(d)]&&log[key(d)].d).length;
+    const dn=ds.filter(d=>log[key(d)]&&log[key(d)].d).length,mq=ds.filter(d=>{const q=log[key(d)];return q&&q.u&&!q.d}).length;
     const f=p.f.split('-'),t=p.t.split('-');
     const lab=`${+f[2]} ${MC[f[1]-1]} → ${+t[2]} ${MC[t[1]-1]}`;
-    return `<div class="card pc ${TODAY>=p.f&&TODAY<=p.t?'now':''}"><h3>${i+1}. ${p.n}</h3><span class="dt">${lab} · ${p.min} + 5 min</span><p>${p.g}</p><div class="bar"><i style="width:${ds.length?dn/ds.length*100:0}%"></i></div><small>${dn} / ${ds.length} séances faites</small></div>`;
+    return `<div class="card pc ${TODAY>=p.f&&TODAY<=p.t?'now':''}"><h3>${i+1}. ${p.n}</h3><span class="dt">${lab} · ${p.min} + 5 min</span><p>${p.g}</p><div class="bar"><i style="width:${ds.length?dn/ds.length*100:0}%"></i></div><small>${dn} / ${ds.length} séances faites${mq?` · ${mq} non réalisée${mq>1?'s':''}`:''}</small></div>`;
   }).join('');
 }
 const HK=[['p','Nombre de pas','pas',v=>String(v).replace(/\B(?=(\d{3})+(?!\d))/g,' ')],['dm','Distance (marche et course)','km',v=>(v/1000).toFixed(1).replace('.',',')],['ka','Énergie en activité','kcal',v=>String(v)],['kr','Énergie au repos','kcal',v=>String(v)],['ex','Minutes d\'exercice','min',v=>String(v)]];
